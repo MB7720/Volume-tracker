@@ -1,0 +1,3 @@
+-keep class com.floatcalc.app.** { *; }
+-keep class com.google.mlkit.vision.text.** { *; }
+-dontwarn org.bouncycastle.**

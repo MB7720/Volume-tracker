@@ -1,0 +1,55 @@
+name: Build FloatCalc Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Run Unit Tests & Assemble Debug APK
+        run: gradle testDebugUnitTest assembleDebug
+
+      - name: Upload Installable Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloatCalc-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Decode Signing Keystore & Assemble Signed Release APK
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          FLOATCALC_KEYSTORE_PASSWORD: ${{ secrets.FLOATCALC_KEYSTORE_PASSWORD }}
+          FLOATCALC_KEY_ALIAS: ${{ secrets.FLOATCALC_KEY_ALIAS }}
+          FLOATCALC_KEY_PASSWORD: ${{ secrets.FLOATCALC_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > floatcalc-release.jks
+          FLOATCALC_KEYSTORE_PATH=floatcalc-release.jks gradle assembleRelease
+          rm -f floatcalc-release.jks
+
+      - name: Upload Signed Release APK
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloatCalc-signed-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
